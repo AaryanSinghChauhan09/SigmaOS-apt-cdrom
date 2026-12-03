@@ -1,6 +1,6 @@
 //! SigmaOS-apt-cdrom — Debian CD-ROM/APT source management.
 //!
-//! Inspired by Debian's `apt-cdrom`: manages `cdrom:` entries in
+//! SigmaOS-native component's `apt-cdrom`: manages `cdrom:` entries in
 //! `sources.list` — identifying a disc (by `.disk/info` `DISK_LABEL` /
 //! `DISK_TITLE`), validating it carries a usable `dists/` tree, and emitting
 //! the correct one-line `deb cdrom:[label]/ distro component(s)` source.
