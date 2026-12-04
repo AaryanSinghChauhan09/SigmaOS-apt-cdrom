@@ -46,7 +46,11 @@ impl CdromSource {
     /// Probe `path` as an APT disc: requires `.disk/info` with a label and a
     /// `dists/` directory. Returns the identified source (suite/components
     /// default to `stable`/`main` and can be overridden).
-    pub fn probe(path: impl AsRef<Path>, suite: &str, components: &[&str]) -> ComponentResult<Self> {
+    pub fn probe(
+        path: impl AsRef<Path>,
+        suite: &str,
+        components: &[&str],
+    ) -> ComponentResult<Self> {
         let root = path.as_ref();
         let info = root.join(".disk").join("info");
         if !info.is_file() || !root.join("dists").is_dir() {
@@ -56,11 +60,17 @@ impl CdromSource {
         let mut label = None;
         let mut title = None;
         for line in text.lines() {
-            if let Some(v) = line.strip_prefix("DISK_LABEL=") { label = Some(v.trim().to_string()); }
-            if let Some(v) = line.strip_prefix("DISK_TITLE=") { title = Some(v.trim().to_string()); }
+            if let Some(v) = line.strip_prefix("DISK_LABEL=") {
+                label = Some(v.trim().to_string());
+            }
+            if let Some(v) = line.strip_prefix("DISK_TITLE=") {
+                title = Some(v.trim().to_string());
+            }
         }
         // Prefer the more descriptive title, else label.
-        let name = title.or(label).ok_or_else(|| ComponentError::NoLabel(root.to_path_buf()))?;
+        let name = title
+            .or(label)
+            .ok_or_else(|| ComponentError::NoLabel(root.to_path_buf()))?;
         Ok(Self {
             label: name,
             mount: root.to_path_buf(),
@@ -107,7 +117,11 @@ mod tests {
     fn make_disc(root: &Path, label: &str) -> PathBuf {
         let disk = root.join(".disk");
         fs::create_dir_all(&disk).unwrap();
-        fs::write(disk.join("info"), format!("DISK_LABEL={}\nDISK_TITLE={}\n", label, label)).unwrap();
+        fs::write(
+            disk.join("info"),
+            format!("DISK_LABEL={}\nDISK_TITLE={}\n", label, label),
+        )
+        .unwrap();
         fs::create_dir_all(root.join("dists").join("stable")).unwrap();
         fs::create_dir_all(root.join("dists").join("testing")).unwrap();
         root.to_path_buf()
@@ -128,17 +142,25 @@ mod tests {
     #[test]
     fn sources_line_format() {
         let src = CdromSource {
-            label: "Debian 12".into(), mount: PathBuf::from("/media/cdrom"),
-            suite: "stable".into(), components: vec!["main".into(), "non-free".into()],
+            label: "Debian 12".into(),
+            mount: PathBuf::from("/media/cdrom"),
+            suite: "stable".into(),
+            components: vec!["main".into(), "non-free".into()],
         };
-        assert_eq!(src.sources_line(), "deb cdrom:[Debian 12]/ stable main non-free");
+        assert_eq!(
+            src.sources_line(),
+            "deb cdrom:[Debian 12]/ stable main non-free"
+        );
     }
 
     #[test]
     fn rejects_non_disc() {
         let dir = std::env::temp_dir().join(format!("notdisc-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
-        assert!(matches!(CdromSource::probe(&dir, "stable", &["main"]), Err(ComponentError::NotDisc(_))));
+        assert!(matches!(
+            CdromSource::probe(&dir, "stable", &["main"]),
+            Err(ComponentError::NotDisc(_))
+        ));
         let _ = fs::remove_dir_all(&dir);
     }
 
