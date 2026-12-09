@@ -141,23 +141,24 @@ pub fn parse_cdrom_line(line_no: usize, raw: &str) -> Option<CdromEntry> {
     let trimmed = raw.trim();
     let commented = trimmed.starts_with('#');
     let body = trimmed.strip_prefix('#').unwrap_or(trimmed).trim();
-    let mut words = body.split_whitespace();
-    let kind = words.next()?;
+    let (kind, after_kind) = match body.split_once(char::is_whitespace) {
+        Some((k, r)) => (k, r.trim_start()),
+        None => return None,
+    };
     if kind != "deb" && kind != "deb-src" {
         return None;
     }
-    let mut uri = words.next()?;
-    // Skip a `[options]` token between the type and the URI.
-    if uri.starts_with('[') {
-        uri = words.next()?;
+    // Skip optional `[options]` token(s) before the URI.
+    let mut uri_part = after_kind;
+    while uri_part.starts_with('[') {
+        let close_opt = uri_part.find(']')?;
+        uri_part = uri_part[close_opt + 1..].trim_start();
     }
-    if !uri.starts_with("cdrom:[") {
-        return None;
-    }
-    let inner = &uri["cdrom:[".len()..];
+    let inner = uri_part.strip_prefix("cdrom:[")?;
     let close = inner.find(']')?;
     let label = inner[..close].to_string();
-    let rest: Vec<&str> = words.collect();
+    let after_label = inner[close + 1..].trim_start_matches('/').trim_start();
+    let rest: Vec<&str> = after_label.split_whitespace().collect();
     if rest.is_empty() {
         return None;
     }
