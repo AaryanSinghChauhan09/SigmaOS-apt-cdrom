@@ -21,6 +21,15 @@ pub enum ComponentError {
     /// `.disk/info` existed but had no `DISK_LABEL`/`DISK_TITLE`.
     #[error("disc missing DISK_LABEL/DISK_TITLE: {0}")]
     NoLabel(PathBuf),
+    /// The requested suite or component is not present on the disc.
+    #[error("unavailable on disc: {0}")]
+    NotAvailable(String),
+    /// The sources.list already contains a cdrom entry for this label.
+    #[error("cdrom entry already present: {0}")]
+    AlreadyPresent(String),
+    /// No cdrom entry matched the label/suite being removed.
+    #[error("no matching cdrom entry: {0}")]
+    NotFound(String),
     /// Underlying I/O failure.
     #[error("i/o error: {0}")]
     Io(#[from] std::io::Error),
@@ -110,6 +119,166 @@ impl fmt::Display for CdromSource {
     }
 }
 
+/// A parsed `deb cdrom:[label]/ suite components` sources.list entry.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CdromEntry {
+    /// 1-based line number in the sources file.
+    pub line_no: usize,
+    /// The `cdrom:[label]` token (label only, without `cdrom:[`/`]`).
+    pub label: String,
+    /// Suite/distribution (e.g. `stable`).
+    pub suite: String,
+    /// Components on that line (empty for flat-repo style).
+    pub components: Vec<String>,
+    /// Whether the line was commented out.
+    pub commented: bool,
+}
+
+/// Parse a sources.list line into a cdrom entry, if it is one.
+/// Accepts both `deb` and `deb-src`, with optional `[options]` between them
+/// and the `cdrom:[...]` URI. Returns `None` for non-cdrom lines.
+pub fn parse_cdrom_line(line_no: usize, raw: &str) -> Option<CdromEntry> {
+    let trimmed = raw.trim();
+    let commented = trimmed.starts_with('#');
+    let body = trimmed.strip_prefix('#').unwrap_or(trimmed).trim();
+    let mut words = body.split_whitespace();
+    let kind = words.next()?;
+    if kind != "deb" && kind != "deb-src" {
+        return None;
+    }
+    let mut uri = words.next()?;
+    // Skip a `[options]` token between the type and the URI.
+    if uri.starts_with('[') {
+        uri = words.next()?;
+    }
+    if !uri.starts_with("cdrom:[") {
+        return None;
+    }
+    let inner = &uri["cdrom:[".len()..];
+    let close = inner.find(']')?;
+    let label = inner[..close].to_string();
+    let rest: Vec<&str> = words.collect();
+    if rest.is_empty() {
+        return None;
+    }
+    Some(CdromEntry {
+        line_no,
+        label,
+        suite: rest[0].to_string(),
+        components: rest[1..].iter().map(|s| s.to_string()).collect(),
+        commented,
+    })
+}
+
+/// A sources.list-style file with cdrom-entry management.
+///
+/// Preserves comments and non-cdrom lines verbatim; `add`/`remove` operate
+/// on `deb cdrom:[...]` lines only. This mirrors `apt-cdrom add/del`.
+#[derive(Debug)]
+pub struct SourcesFile {
+    /// Path the file was loaded from (or will be written to).
+    pub path: PathBuf,
+    lines: Vec<String>,
+}
+
+impl SourcesFile {
+    /// Load a sources file, creating an empty one if it does not exist.
+    pub fn load(path: impl AsRef<Path>) -> ComponentResult<Self> {
+        let path = path.as_ref().to_path_buf();
+        let text = match fs::read_to_string(&path) {
+            Ok(t) => t,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(e) => return Err(e.into()),
+        };
+        Ok(Self {
+            path,
+            lines: text.lines().map(|l| l.to_string()).collect(),
+        })
+    }
+
+    /// All cdrom entries (active and commented) with line numbers.
+    pub fn cdrom_entries(&self) -> Vec<CdromEntry> {
+        self.lines
+            .iter()
+            .enumerate()
+            .filter_map(|(i, l)| parse_cdrom_line(i + 1, l))
+            .collect()
+    }
+
+    /// Active (uncommented) cdrom entries only.
+    pub fn active_entries(&self) -> Vec<CdromEntry> {
+        self.cdrom_entries()
+            .into_iter()
+            .filter(|e| !e.commented)
+            .collect()
+    }
+
+    /// Append a disc's `deb cdrom:` line unless already present.
+    /// Validates `suite`/`components` against the disc's `dists/` tree.
+    pub fn add(&mut self, source: &CdromSource) -> ComponentResult<()> {
+        let suites = source.available_suites()?;
+        if !suites.iter().any(|s| s == &source.suite) {
+            return Err(ComponentError::NotAvailable(format!(
+                "suite {} (available: {})",
+                source.suite,
+                suites.join(", ")
+            )));
+        }
+        if source.components.is_empty() {
+            return Err(ComponentError::NotAvailable(
+                "no components requested".to_string(),
+            ));
+        }
+        let exists = self
+            .cdrom_entries()
+            .iter()
+            .any(|e| !e.commented && e.label == source.label && e.suite == source.suite);
+        if exists {
+            return Err(ComponentError::AlreadyPresent(source.label.clone()));
+        }
+        self.lines.push(source.sources_line());
+        Ok(())
+    }
+
+    /// Remove all `deb cdrom:` lines matching `label` (commented or not).
+    /// Returns how many lines were removed.
+    pub fn remove(&mut self, label: &str) -> ComponentResult<usize> {
+        let before = self.lines.len();
+        self.lines.retain(|l| match parse_cdrom_line(0, l) {
+            Some(e) => e.label != label,
+            None => true,
+        });
+        let removed = before - self.lines.len();
+        if removed == 0 {
+            return Err(ComponentError::NotFound(label.to_string()));
+        }
+        Ok(removed)
+    }
+
+    /// Write the file back atomically (temp + rename).
+    pub fn write(&self) -> ComponentResult<()> {
+        let mut out = self.lines.join("\n");
+        if !out.is_empty() && !out.ends_with('\n') {
+            out.push('\n');
+        }
+        let mut tmp_os = self.path.clone().into_os_string();
+        tmp_os.push(".tmp");
+        let tmp = PathBuf::from(tmp_os);
+        fs::write(&tmp, out)?;
+        fs::rename(&tmp, &self.path)?;
+        Ok(())
+    }
+
+    /// Current file contents as text.
+    pub fn contents(&self) -> String {
+        let mut out = self.lines.join("\n");
+        if !out.is_empty() && !out.ends_with('\n') {
+            out.push('\n');
+        }
+        out
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,6 +341,89 @@ mod tests {
         let src = CdromSource::probe(&mnt, "stable", &["main"]).unwrap();
         let suites = src.available_suites().unwrap();
         assert_eq!(suites, vec!["stable", "testing"]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn parse_cdrom_variants() {
+        let e = parse_cdrom_line(1, "deb cdrom:[Debian 12]/ stable main contrib").unwrap();
+        assert_eq!(e.label, "Debian 12");
+        assert_eq!(e.suite, "stable");
+        assert_eq!(e.components, vec!["main", "contrib"]);
+        assert!(!e.commented);
+
+        let e = parse_cdrom_line(2, "deb-src [trusted=yes] cdrom:[X]/ stable main").unwrap();
+        assert_eq!(e.label, "X");
+        assert!(e.commented == false);
+
+        let e = parse_cdrom_line(3, "# deb cdrom:[Old]/ oldstable main").unwrap();
+        assert!(e.commented);
+
+        assert!(parse_cdrom_line(4, "deb http://x/ stable main").is_none());
+        assert!(parse_cdrom_line(5, "# just a comment").is_none());
+        assert!(parse_cdrom_line(6, "deb cdrom:[NoSuite]").is_none());
+    }
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("cdromsf-{tag}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn sources_add_remove_roundtrip() {
+        let dir = temp_dir("rt");
+        let mnt = make_disc(&dir.join("mnt"), "Debian 12.5 amd64");
+        let src = CdromSource::probe(&mnt, "stable", &["main"]).unwrap();
+
+        let list_path = dir.join("sources.list");
+        fs::write(
+            &list_path,
+            "# comment\ndeb http://deb.debian.org stable main\n",
+        )
+        .unwrap();
+        let mut sf = SourcesFile::load(&list_path).unwrap();
+        sf.add(&src).unwrap();
+        sf.write().unwrap();
+
+        let text = fs::read_to_string(&list_path).unwrap();
+        assert!(text.contains("deb cdrom:[Debian 12.5 amd64]/ stable main"));
+        assert!(text.contains("deb http://deb.debian.org"));
+
+        let sf2 = SourcesFile::load(&list_path).unwrap();
+        assert_eq!(sf2.active_entries().len(), 1);
+        assert_eq!(sf2.active_entries()[0].label, "Debian 12.5 amd64");
+
+        // duplicate add rejected
+        let mut sf3 = SourcesFile::load(&list_path).unwrap();
+        assert!(matches!(
+            sf3.add(&src),
+            Err(ComponentError::AlreadyPresent(_))
+        ));
+
+        let mut sf4 = SourcesFile::load(&list_path).unwrap();
+        assert_eq!(sf4.remove("Debian 12.5 amd64").unwrap(), 1);
+        assert!(matches!(
+            sf4.remove("Debian 12.5 amd64"),
+            Err(ComponentError::NotFound(_))
+        ));
+        sf4.write().unwrap();
+        let text2 = fs::read_to_string(&list_path).unwrap();
+        assert!(!text2.contains("cdrom:"));
+        assert!(text2.contains("deb http://deb.debian.org"));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn sources_add_rejects_bad_suite() {
+        let dir = temp_dir("bad");
+        let mnt = make_disc(&dir.join("mnt"), "X");
+        let src = CdromSource::probe(&mnt, "nonexistent", &["main"]).unwrap();
+        let list_path = dir.join("sources.list");
+        let mut sf = SourcesFile::load(&list_path).unwrap();
+        assert!(matches!(sf.add(&src), Err(ComponentError::NotAvailable(_))));
         let _ = fs::remove_dir_all(&dir);
     }
 }
