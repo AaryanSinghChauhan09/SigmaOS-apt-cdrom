@@ -8,10 +8,10 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-apt-cdrom
 - **Description:** APT CD-ROM source manager: probe .disk/info discs, emit sources.list lines, list suites (apt-cdrom-inspired).
-- **Implementation:** Rust crate — 2 source file(s), ~505 LOC
+- **Implementation:** Rust crate — 2 source file(s), ~506 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 2
-- **Last commit:** docs: refresh AI-AGENT-STATUS.md (generated status, connections, agent rules) (2026-12-09)
+- **Last commit:** fix(debian): close Debian parity & test gaps and update STATUS.md (2026-12-09)
 - **Working tree:** clean
 
 ## Connection status
