@@ -14,21 +14,26 @@ fn fail(msg: impl std::fmt::Display) -> ExitCode {
     ExitCode::FAILURE
 }
 
-fn usage() -> ! {
-    eprintln!(
-        "usage: apt-cdrom <command>\n\
+const USAGE: &str = "usage: apt-cdrom <command>\n\
          \n\
          commands:\n\
          \x20 probe <path> [suite] [components...]   identify a disc, print sources line\n\
-         \x20 suites <path>                          list suites under dists/"
-    );
+         \x20 suites <path>                          list suites under dists/";
+
+fn usage() -> ! {
+    eprintln!("{USAGE}");
     std::process::exit(2);
+}
+
+fn help() -> ! {
+    println!("{USAGE}");
+    std::process::exit(0);
 }
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        usage();
+        help();
     }
     let (cmd, rest) = match args.split_first() {
         Some((c, r)) => (c.as_str(), r),

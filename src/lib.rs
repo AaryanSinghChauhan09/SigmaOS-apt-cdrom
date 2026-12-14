@@ -355,7 +355,7 @@ mod tests {
 
         let e = parse_cdrom_line(2, "deb-src [trusted=yes] cdrom:[X]/ stable main").unwrap();
         assert_eq!(e.label, "X");
-        assert!(e.commented == false);
+        assert!(!e.commented);
 
         let e = parse_cdrom_line(3, "# deb cdrom:[Old]/ oldstable main").unwrap();
         assert!(e.commented);
