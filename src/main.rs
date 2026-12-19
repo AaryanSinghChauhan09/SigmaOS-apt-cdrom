@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#![forbid(unsafe_code)]
 //! SigmaOS-apt-cdrom — identify APT CD-ROM sources.
 //!
 //! `apt-cdrom probe <path> [suite] [components...]` probes a mounted
