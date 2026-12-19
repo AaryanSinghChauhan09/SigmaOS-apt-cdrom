@@ -1,6 +1,6 @@
 ---
 name: sigmaos-apt-cdrom-maintenance
-description: Maintain SigmaOS-apt-cdrom (system): APT CD-ROM source manager: probe .disk/info discs, emit sources.list lines, list suites (apt-cdrom-inspired).
+description: "Maintain SigmaOS-apt-cdrom (system): APT CD-ROM source manager: probe .disk/info discs, emit sources.list lines, list suites (apt-cdrom-inspired)."
 ---
 
 # SigmaOS-apt-cdrom Maintenance & Parity Skill
