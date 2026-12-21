@@ -4,7 +4,7 @@ APT CD-ROM source manager: probe .disk/info discs, emit sources.list lines, list
 
 ## Overview
 
-`SigmaOS-apt-cdrom` is a SigmaOS component repository. It follows the fleet-wide
+`SigmaOS-apt-cdrom` — APT CD-ROM source manager: probe .disk/info discs, emit sources.list lines, list suites (apt-cdrom-inspired). It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 
