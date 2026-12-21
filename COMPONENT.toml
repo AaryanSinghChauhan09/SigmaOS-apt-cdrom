@@ -7,7 +7,7 @@ description = "APT CD-ROM source manager: probe .disk/info discs, emit sources.l
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["apt-cdrom", "sigmaos-apt-cdrom"]
 depends_on = []
 
 [maturity]
