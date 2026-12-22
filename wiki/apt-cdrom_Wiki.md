@@ -4,7 +4,7 @@ APT CD-ROM source manager: probe .disk/info discs, emit sources.list lines, list
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `apt-cdrom`, `sigmaos-apt-cdrom`
 - **Maturity:** Implemented
 - **Language:** rust
 
