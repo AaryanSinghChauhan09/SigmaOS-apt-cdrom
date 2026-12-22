@@ -2,7 +2,7 @@
 name = "apt-cdrom"
 version = "0.1.0"
 edition = "2021"
-description = "SigmaOS SigmaOS-apt-cdrom component - SigmaOS-native component"
+description = "APT CD-ROM source manager: probe .disk/info discs, emit sources.list lines, list suites (apt-cdrom-inspired)."
 license = "GPL-3.0-or-later"
 repository = "https://github.com/AaryanSinghChauhan09/SigmaOS-apt-cdrom"
 
