@@ -20,7 +20,7 @@ Use this skill whenever modifying `SigmaOS-apt-cdrom` code, tests, manifests, or
 | **Language** | rust |
 | **License** | GPL-3.0-or-later |
 | **Tier** | Tier 2 |
-| **Provides** | "component" |
+| **Provides** | "apt-cdrom", "sigmaos-apt-cdrom" |
 | **Depends on** | None declared |
 
 ## 2. Current Status
