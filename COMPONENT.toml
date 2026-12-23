@@ -4,6 +4,7 @@ tier = 2
 stability = "beta"
 language = "rust"
 description = "APT CD-ROM source manager: probe .disk/info discs, emit sources.list lines, list suites (apt-cdrom-inspired)."
+license = "GPL-3.0-or-later"
 upstream = []
 
 [contract]
