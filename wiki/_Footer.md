@@ -1,0 +1,1 @@
+**SigmaOS-apt-cdrom** · [Repository](https://github.com/AaryanSinghChauhan09/SigmaOS-apt-cdrom) · [Issues](https://github.com/AaryanSinghChauhan09/SigmaOS-apt-cdrom/issues) · [SigmaOS Wiki](https://github.com/AaryanSinghChauhan09/SigmaOS/wiki)
