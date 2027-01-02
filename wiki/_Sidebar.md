@@ -2,6 +2,7 @@
 
 - [Home](Home.md)
 - [apt-cdrom_Wiki](apt-cdrom_Wiki.md) — SigmaOS-apt-cdrom Component Wiki
+- [Development-Plan](Development-Plan.md) — SigmaOS-apt-cdrom — Development Plan
 - [Regression-matrix](Regression-matrix.md) — SigmaOS-SigmaOS-apt-cdrom — Regression Matrix
 - [SIGMAOS-APT-CDROM_Wiki](SIGMAOS-APT-CDROM_Wiki.md) — SigmaOS-SigmaOS-apt-cdrom Component Wiki
 
